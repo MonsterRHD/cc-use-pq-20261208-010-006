@@ -9,6 +9,7 @@ import {brotliDecompressSync,gunzipSync} from 'node:zlib';
 import {build,readBuild,checkBuild,closure,buildImpact,sha} from '../release/bundle.js';
 import {startVenue} from '../schedule/http.js';
 import {normalize,normalizeSet} from '../checks/scenarios.js';
+import {windowAt,slotWindow,rowsInWindow,DEMO_NOW} from '../schedule/window.js';
 
 let folder,lazy,whole;
 before(async()=>{
@@ -130,6 +131,76 @@ test('HTTP startup serves actual compressed bundles and increased event selectio
     assert.equal((await request(server.url+'/favicon.ico')).status,204);
     assert.equal((await request(server.url+'/not-found')).status,404);
     assert.equal((await request(server.url+'/api/change',{method:'PUT'})).status,405);
+  } finally { await server.stop(); }
+});
+
+test('window endpoint returns only the active grid, boundary-crossing sessions and plan pins',async()=>{
+  const server=await startVenue(path.join(folder,'split'),{extra:30});
+  try {
+    const program=server.board.snapshot();
+    const current=await request(server.url+'/api/program/window');
+    assert.equal(current.status,200);
+    const answer=JSON.parse(current.body);
+    assert.equal(answer.version,program.version);
+    assert.deepEqual(answer.window,{...windowAt(DEMO_NOW),hasPrev:true,hasNext:true});
+    const expected=new Set(rowsInWindow(program.rows,windowAt(DEMO_NOW)).map(row=>row.id));
+    assert.deepEqual(answer.rows.map(row=>row.id).sort(),[...expected].sort());
+    assert.ok(answer.rows.length < program.rows.length);
+    assert.ok(answer.rows.some(row=>row.id==='curator'));
+    // 跨边界进行中的场次在相邻窗口也出现。
+    const neighbor=await request(server.url+'/api/program/window?from=600&to=720');
+    const next=JSON.parse(neighbor.body);
+    assert.ok(next.rows.some(row=>row.id==='curator'));
+    assert.equal(next.window.index,5);
+    assert.equal(next.window.hasPrev,true);
+    // 计划必带项即使在窗口外也随响应返回，并从窗口成员中区分出来。
+    const pinned=await request(server.url+'/api/program/window?from=960&to=1080&ids=opening,closing');
+    const pinView=JSON.parse(pinned.body);
+    assert.deepEqual(pinView.pins.sort(),['closing','opening']);
+    assert.ok(pinView.rows.some(row=>row.id==='opening'));
+    const memberIds=rowsInWindow(program.rows,slotWindow(8)).map(row=>row.id);
+    assert.ok(!memberIds.includes('opening'));
+    assert.ok(pinView.rows.find(row=>row.id==='opening'));
+    // 深链锚点定位节目当前所在窗口；已下架节目返回 missing 而不是 404。
+    const anchored=await request(server.url+'/api/program/window?anchor=closing');
+    const anchorView=JSON.parse(anchored.body);
+    assert.equal(anchorView.window.index,8);
+    assert.ok(anchorView.rows.some(row=>row.id==='closing'));
+    const gone=await request(server.url+'/api/program/window?anchor=removed-id');
+    assert.equal(gone.status,200);
+    assert.deepEqual(JSON.parse(gone.body).missing,['removed-id']);
+    // 非法边界与过多计划项被拒绝。
+    assert.equal((await request(server.url+'/api/program/window?from=490&to=610')).status,400);
+    assert.equal((await request(server.url+'/api/program/window?from=600')).status,400);
+    const longIds='?ids=' + Array(25).fill('opening').join(',');
+    assert.equal((await request(server.url+'/api/program/window'+longIds)).status,400);
+    // 首窗没有更早、末窗没有更晚，导航标志与网格边界一致。
+    const first=JSON.parse((await request(server.url+'/api/program/window?from=0&to=120')).body);
+    assert.equal(first.window.hasPrev,false);
+    assert.equal(first.window.hasNext,true);
+    const last=JSON.parse((await request(server.url+'/api/program/window?from=1320&to=1440')).body);
+    assert.equal(last.window.hasPrev,true);
+    assert.equal(last.window.hasNext,false);
+  } finally { await server.stop(); }
+});
+
+test('window answers follow live moves and never accept stale versions',async()=>{
+  const server=await startVenue(path.join(folder,'split'));
+  try {
+    // curator 原 9:30–10:12，与窗口 6（12:00–14:00）完全不相交。
+    const before=JSON.parse((await request(server.url+'/api/program/window?from=720&to=840')).body);
+    assert.ok(!before.rows.some(row=>row.id==='curator'));
+    await post(server,'/api/change',{version:1,id:'curator',start:730,end:760,reason:'挪到午后窗口'});
+    const after=JSON.parse((await request(server.url+'/api/program/window?from=720&to=840')).body);
+    assert.equal(after.version,2);
+    assert.ok(after.rows.some(row=>row.id==='curator'&&row.start===730));
+    const earlier=JSON.parse((await request(server.url+'/api/program/window?from=480&to=600')).body);
+    assert.ok(!earlier.rows.some(row=>row.id==='curator'));
+    const cancelled=await post(server,'/api/change',{version:2,id:'theory',state:'cancelled',reason:'取消'});
+    assert.equal(cancelled.status,200);
+    const view=JSON.parse((await request(server.url+'/api/program/window')).body);
+    const theory=view.rows.find(row=>row.id==='theory');
+    assert.equal(theory.state,'cancelled');
   } finally { await server.stop(); }
 });
 

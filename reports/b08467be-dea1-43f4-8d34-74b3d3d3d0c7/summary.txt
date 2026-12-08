@@ -1,0 +1,117 @@
+赛程台发布结果
+预算通过
+
+full e784ca85517e897c564308df4f1d18532d0b4e0bf64e7e5e66fe36f6f3c5dd24
+  PASS initialGzip 10338.00 / 14000
+  PASS allGzip 10338.00 / 32000
+show-only Chromium 141.0.7390.37
+  PASS homeMs 307.10 / 5000
+  PASS homeBytes 12463.00 / 120000
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 307.00 / 4000
+  PASS windowBytes 571.00 / 40000
+sparse-window Chromium 141.0.7390.37
+  PASS homeMs 467.50 / 5000
+  PASS homeBytes 12463.00 / 120000
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 467.50 / 4000
+  PASS windowBytes 571.00 / 40000
+dense-window Chromium 141.0.7390.37
+  PASS homeMs 502.70 / 5000
+  PASS homeBytes 17031.00 / 120000
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 502.40 / 4000
+  PASS windowBytes 5140.00 / 40000
+personal-plan Chromium 141.0.7390.37
+  PASS homeMs 65.10 / 5000
+  PASS homeBytes 12463.00 / 120000
+  PASS planMs 0.50 / 2500
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 65.10 / 4000
+  PASS windowBytes 571.00 / 40000
+live-announcement Chromium 141.0.7390.37
+  PASS homeMs 141.30 / 5000
+  PASS homeBytes 12463.00 / 120000
+  PASS planMs 0.60 / 2500
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 141.30 / 4000
+  PASS windowBytes 571.00 / 40000
+  PASS dispatchMs 0.70 / 2500
+  PASS propagationMs 249.35 / 7000
+
+split 7807644bea5186dceaae9dcf0c26c809279f22df44e864061c27849dff7871c8
+  PASS initialGzip 8590.00 / 14000
+  PASS allGzip 11660.00 / 32000
+show-only Chromium 141.0.7390.37
+  PASS homeMs 295.50 / 5000
+  PASS homeBytes 10963.00 / 120000
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 295.30 / 4000
+  PASS windowBytes 571.00 / 40000
+sparse-window Chromium 141.0.7390.37
+  PASS homeMs 449.10 / 5000
+  PASS homeBytes 10963.00 / 120000
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 448.50 / 4000
+  PASS windowBytes 571.00 / 40000
+dense-window Chromium 141.0.7390.37
+  PASS homeMs 492.80 / 5000
+  PASS homeBytes 15531.00 / 120000
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 492.70 / 4000
+  PASS windowBytes 5140.00 / 40000
+personal-plan Chromium 141.0.7390.37
+  PASS homeMs 65.10 / 5000
+  PASS homeBytes 10963.00 / 120000
+  PASS planMs 23.20 / 2500
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 65.10 / 4000
+  PASS windowBytes 571.00 / 40000
+live-announcement Chromium 141.0.7390.37
+  PASS homeMs 144.40 / 5000
+  PASS homeBytes 10963.00 / 120000
+  PASS planMs 43.90 / 2500
+  PASS blockingMs 0.00 / 500
+  PASS firstItemMs 144.40 / 4000
+  PASS windowBytes 571.00 / 40000
+  PASS dispatchMs 39.70 / 2500
+  PASS propagationMs 350.04 / 7000
+
+候选首屏 gzip 差值 -1748 字节
+show-only
+  homeMs -11.60
+  homeBytes -1500.00
+  blockingMs 0.00
+  firstItemMs -11.70
+  windowBytes 0.00
+sparse-window
+  homeMs -18.40
+  homeBytes -1500.00
+  blockingMs 0.00
+  firstItemMs -19.00
+  windowBytes 0.00
+dense-window
+  homeMs -9.90
+  homeBytes -1500.00
+  blockingMs 0.00
+  firstItemMs -9.70
+  windowBytes 0.00
+personal-plan
+  homeMs 0.00
+  homeBytes -1500.00
+  planMs 22.70
+  planBytes 1707.00
+  blockingMs 0.00
+  firstItemMs 0.00
+  windowBytes 0.00
+live-announcement
+  homeMs 3.10
+  homeBytes -1500.00
+  planMs 43.30
+  planBytes 1707.00
+  blockingMs 0.00
+  firstItemMs 3.10
+  windowBytes 0.00
+  dispatchMs 39.00
+  dispatchBytes 1298.00
+  propagationMs 100.69

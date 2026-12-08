@@ -8,6 +8,7 @@ import {normalizeSet} from './scenarios.js';
 
 export const releaseLimits = Object.freeze({
   initialGzip:14000,allGzip:32000,homeMs:5000,homeBytes:120000,
+  firstItemMs:4000,windowBytes:40000,
   planMs:2500,dispatchMs:2500,propagationMs:7000,blockingMs:500,
 });
 
@@ -31,6 +32,14 @@ function factMetrics(sample,manifest,kind) {
   const visitor = analyzeStages(sample.guestFacts,manifest,{
     home:manifest.entry,plan:manifest.features.plan,
   });
+  // 可查到第一项的时间：首项渲染标记不晚于 home 阶段结束（首屏窗口渲染完成）。
+  const firstItem = sample.guestFacts.marks.find(mark => mark.name === 'first-item');
+  if (!firstItem || firstItem.time < 0 || firstItem.time > visitor.homeMs) throw new Error('首项渲染证据缺失');
+  visitor.firstItemMs = firstItem.time;
+  // 首屏实际窗口目录字节：只计初始窗口那一次请求，翻窗与计划必带项不混入首屏预算。
+  const windowCalls = sample.requests.filter(row => row.path === '/api/program/window');
+  if (!windowCalls.length || windowCalls.some(row => row.status !== 200)) throw new Error('窗口目录请求缺失');
+  visitor.windowBytes = windowCalls[0].bytes;
   const phaseNames = sample.guestFacts.descriptions.map(row => row.name);
   if (!isDeepStrictEqual(phaseNames,kind === 'browse' ? ['home'] : ['home','plan'])) {
     throw new Error('观众步骤不符');

@@ -14,7 +14,6 @@ export function mount(element,state) {
   element.replaceChildren(node('h2','我的观赛计划'),labelled('仅走无台阶路线',accessibility),result);
   function render() {
     const view = state.itinerary();
-    const current = state.get();
     result.dataset.possible = String(view.possible);
     result.dataset.selected = view.selected.length;
     const ordered = node('ol');
@@ -24,7 +23,7 @@ export function mount(element,state) {
     }
     const changed = node('ul');
     for (const issue of view.failures) {
-      const name = current.rows.find(row => row.id === issue.id)?.title ?? issue.id;
+      const name = state.row(issue.id)?.title ?? issue.id;
       const entry = node('li',name + ' · ' + descriptions[issue.code],{'data-issue':issue.code});
       if (issue.required !== undefined) {
         entry.append(node('p','预留 ' + issue.gap + ' 分钟，步行需 ' + issue.required + ' 分钟'));

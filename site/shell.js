@@ -1,4 +1,4 @@
-export function renderPage(entry,id,desk) {
+export function renderPage(entry,id,desk,now) {
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -7,7 +7,7 @@ export function renderPage(entry,id,desk) {
 <title>赛程与交流展</title>
 <link rel="stylesheet" href="/festival.css">
 </head>
-<body data-desk="${desk}" data-build="${id}">
+<body data-desk="${desk}" data-build="${id}" data-now="${now}">
 <header>
 <div><h1>赛程与交流展</h1><p>本地演示日程</p></div>
 <nav><a href="/">观众入口</a><a href="/desk">场务入口</a></nav>
@@ -17,7 +17,10 @@ export function renderPage(entry,id,desk) {
 <div id="filters"></div>
 <div id="view-buttons"></div>
 <aside id="program-updates" aria-label="最新变更"></aside>
+<nav id="window-bar" aria-label="时段窗口"></nav>
 <section id="sessions" aria-label="节目"></section>
+<aside id="plan-pins" aria-label="计划中其他时段的场次"></aside>
+<section id="detail" aria-label="节目位置" hidden></section>
 <section id="tool" aria-label="计划与场务" hidden></section>
 </main>
 <script type="module" src="/${entry}"></script>

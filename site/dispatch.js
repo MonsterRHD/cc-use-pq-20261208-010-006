@@ -1,9 +1,13 @@
 import {stages,clock,parseClock} from '../schedule/program.js';
-import {node,selector,labelled,post} from './dom.js';
+import {node,selector,labelled,post,json} from './dom.js';
 
-export function mount(element,state) {
-  const starting = state.get();
-  const selected = selector('dispatch-session',starting.rows.map(row => [row.id,row.title]),starting.rows[0].id);
+export async function mount(element,state) {
+  element.replaceChildren(node('p','正在读取全日目录',{role:'status'}));
+  // 场务发布需要选择全部场次；该全量目录只在场务入口加载，不进入观众首屏。
+  const full = await json('/api/program');
+  if (!state.replace(full)) throw new Error('赛程版本已变化，请重新打开发布页');
+  const rows = state.allRows();
+  const selected = selector('dispatch-session',rows.map(row => [row.id,row.title]),rows[0].id);
   const stage = selector('dispatch-stage',stages.map(room => [room.id,room.name]),'hall');
   const start = node('input','',{id:'dispatch-start',type:'time',required:'required'});
   const end = node('input','',{id:'dispatch-end',type:'time',required:'required'});
@@ -19,7 +23,7 @@ export function mount(element,state) {
   let disposed = false;
   function reset() {
     const active = state.get();
-    const row = active.rows.find(item => item.id === selected.value);
+    const row = state.row(selected.value);
     version = active.version;
     stage.value = row.stage;
     start.value = clock(row.start);

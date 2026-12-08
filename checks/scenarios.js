@@ -16,6 +16,7 @@ export function normalize(value) {
     kbps:limit(value.kbps ?? 18000,128,100000,'kbps'),
     cpu:limit(value.cpu ?? 1,1,8,'cpu',false),
     extra:limit(value.extra ?? 0,0,100,'extra'),
+    now:limit(value.now ?? 540,0,1439,'now'),
     dataDelay:limit(value.dataDelay ?? 0,0,2000,'dataDelay'),
     samples:limit(value.samples ?? 1,1,5,'samples'),
   };
@@ -30,6 +31,8 @@ export function normalizeSet(list) {
 
 export const defaults = [
   {name:'show-only',kind:'browse',width:390,height:844,latency:80,kbps:1800,cpu:3,extra:24},
+  {name:'sparse-window',kind:'browse',width:390,height:844,latency:120,kbps:1200,cpu:4,extra:0},
+  {name:'dense-window',kind:'browse',width:360,height:800,latency:120,kbps:1200,cpu:4,extra:100,now:40},
   {name:'personal-plan',kind:'plan',width:800,height:720},
   {name:'live-announcement',kind:'change',width:540,height:800,latency:35,kbps:6000,cpu:2},
 ];

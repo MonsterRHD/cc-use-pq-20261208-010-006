@@ -9,6 +9,7 @@ import {createBoard} from '../schedule/board.js';
 import {openBoard} from '../schedule/archive.js';
 import {calendar,fold} from '../schedule/calendar.js';
 import {createState} from '../site/state.js';
+import {windowAt,slotWindow,slotCount,anchorWindow,rowsInWindow,isSlot,WINDOW_MINUTES,DEMO_NOW} from '../schedule/window.js';
 
 const base = makeProgram();
 const moved = {version:1,id:'curator',start:555,end:582,reason:'为现场交流提前开场'};
@@ -41,6 +42,31 @@ test('clock uses minute boundaries without changing day',()=>{
   assert.throws(()=>parseClock('9:15'),/格式/);
   assert.throws(()=>parseClock('24:00'),/范围/);
   assert.throws(()=>parseClock('10:60'),/范围/);
+});
+
+test('time windows use fixed grid and keep sessions crossing the boundary',()=>{
+  assert.equal(WINDOW_MINUTES,120);
+  assert.equal(slotCount(),12);
+  assert.deepEqual(windowAt(DEMO_NOW),{index:4,from:480,to:600});
+  assert.deepEqual(slotWindow(0),{index:0,from:0,to:120});
+  assert.deepEqual(slotWindow(11),{index:11,from:1320,to:1440});
+  assert.throws(()=>slotWindow(12),/窗口序号/);
+  assert.throws(()=>windowAt(1440),/时点/);
+  assert.equal(isSlot(480,600),true);
+  assert.equal(isSlot(480,590),false);
+  assert.equal(isSlot(1320,1440),true);
+  // 9:30–10:12 横跨 10:00 窗口边界：在相邻两个窗口都应出现。
+  const crossing = {id:'cross',start:570,end:612};
+  assert.deepEqual(rowsInWindow([crossing],slotWindow(4)).map(row=>row.id),['cross']);
+  assert.deepEqual(rowsInWindow([crossing],slotWindow(5)).map(row=>row.id),['cross']);
+  assert.deepEqual(rowsInWindow([crossing],slotWindow(3)).map(row=>row.id),[]);
+  const anchor = anchorWindow(base.find(row=>row.id==='closing'));
+  assert.equal(anchor.index,8);
+  assert.equal(anchor.from,960);
+  const current = rowsInWindow(base,windowAt(DEMO_NOW)).map(row=>row.id);
+  assert.ok(current.includes('opening'));
+  assert.ok(current.includes('curator'));
+  assert.ok(!current.includes('closing'));
 });
 
 test('programme rejects same room conflict, excess capacity and invalid time',()=>{
@@ -120,29 +146,96 @@ test('invalid or stale changes leave version and subscriber state intact',()=>{
   assert.deepEqual(seen,[]);
 });
 
-test('browser state preserves current choice and detects late/duplicate updates',()=>{
+function windowAnswer(rows,index,ids=[],extra={}) {
+  const win = slotWindow(index);
+  const chosen = new Set(rowsInWindow(rows,win).map(row=>row.id));
+  const byId = new Map(rows.map(row=>[row.id,row]));
+  const missing = [];
+  for (const id of ids) {
+    if (byId.has(id)) chosen.add(id);
+    else missing.push(id);
+  }
+  return {
+    day,version:1,
+    window:{...win,hasPrev:index > 0,hasNext:index < slotCount() - 1},
+    rows:[...chosen].map(id => structuredClone(byId.get(id))).filter(Boolean),
+    pins:ids.filter(id=>byId.has(id)),missing,...extra,
+  };
+}
+
+test('windowed state keeps current choice, pins outside window and rejects stale answers',()=>{
   const board = createBoard(base);
-  const state = createState(board.snapshot(),'{"ids":["opening","curator"],"stepFree":true}');
+  const initial = windowAnswer(base,4,['closing']);
+  const state = createState(initial,'{"ids":["opening","curator","closing"],"stepFree":true}');
   const notices=[];
   state.subscribe(action=>notices.push(action));
+  const view = state.get();
+  assert.ok(view.rows.some(row=>row.id==='opening'));
+  assert.ok(!view.rows.some(row=>row.id==='closing'));
+  assert.deepEqual(view.pins.map(row=>row.id),['closing']);
+  assert.deepEqual(view.ids,['opening','curator','closing']);
   assert.equal(state.itinerary().possible,true);
+  assert.equal(state.hasWindow(4),true);
+  assert.equal(state.hasWindow(5),false);
+  // 翻到相邻窗口前先取目录；缓存命中后不再请求也能切换。
+  const nextWindow = windowAnswer(board.snapshot().rows,5);
+  assert.equal(state.takeWindow(nextWindow),'accepted');
+  assert.equal(state.hasWindow(5),true);
+  assert.equal(state.showWindow({index:5}),true);
+  assert.equal(state.showWindow({index:9}),false);
+  assert.equal(state.get().window.index,5);
+  // 旧版本的迟到响应必须整体丢弃，不能把已移走的场次放回。
+  const stale = {...windowAnswer(base,6),version:0};
+  assert.equal(state.takeWindow(stale),'stale');
+  assert.equal(state.hasWindow(6),false);
+  assert.equal(state.get().window.index,5);
+  // 临场改期：场次移出当前窗口后，缓存成员关系与计数同步更新，不下载全日目录。
   const change=board.apply(moved);
-  assert.equal(state.receive({...change,version:5}),'gap');
-  assert.equal(state.get().version,1);
   assert.equal(state.receive(change),'accepted');
   assert.equal(state.receive(change),'duplicate');
-  assert.deepEqual(state.get().ids,['opening','curator']);
-  assert.equal(state.itinerary().possible,false);
-  assert.equal(state.itinerary().failures[0].required,18);
-  assert.deepEqual(notices,['schedule']);
+  state.showWindow({index:4});
+  const ids4 = state.get().rows.map(row=>row.id);
+  assert.ok(ids4.includes('curator'));
+  assert.ok(state.row('curator').start===555);
+  const far = {...change,version:5};
+  assert.equal(state.receive(far),'gap');
+  assert.equal(state.get().version,2);
+  const conflicted = state.itinerary();
+  assert.equal(conflicted.possible,false);
+  assert.equal(conflicted.failures[0].required,18);
+  assert.deepEqual(notices.filter(action=>action==='plan'),[]);
   assert.equal(state.choose('unknown'),false);
+  // 移出冲突的 curator 后计划恢复可行。
   assert.equal(state.choose('curator'),true);
   assert.equal(state.itinerary().possible,true);
-  assert.deepEqual(restorePlan(state.save()),{ids:['opening'],stepFree:true});
-  assert.equal(state.replace({day:'unknown',version:3,rows:[]}),false);
+  assert.deepEqual(restorePlan(state.save()),{ids:['opening','closing'],stepFree:true});
+  // 全量兜底只接受同天且不落后的快照。
+  assert.equal(state.replace({day:'unknown',version:9,rows:[]}),false);
   assert.equal(state.replace({day,version:1,rows:[]}),false);
+  assert.equal(state.replace(board.snapshot()),true);
   assert.deepEqual(restorePlan('corrupt'),{ids:[],stepFree:false});
   assert.deepEqual(restorePlan('{"ids":[3]}'),{ids:[],stepFree:false});
+});
+
+test('windowed state moves sessions between cached windows and surfaces missing anchors',()=>{
+  const board = createBoard(base);
+  const state = createState(windowAnswer(base,4));
+  state.takeWindow(windowAnswer(board.snapshot().rows,5));
+  // curator 原本 9:30 开始，横跨 4、5 两个窗口。
+  state.showWindow({index:5});
+  assert.ok(state.get().rows.map(row=>row.id).includes('curator'));
+  const event = board.apply({version:1,id:'curator',start:620,end:650,reason:'挪到十点后'});
+  state.receive(event);
+  state.showWindow({index:4});
+  assert.ok(!state.get().rows.map(row=>row.id).includes('curator'));
+  state.showWindow({index:5});
+  assert.ok(state.get().rows.map(row=>row.id).includes('curator'));
+  // 深链到已下架节目：missing 保留，详情仍可打开。
+  const missingAnswer = {...windowAnswer(base,4),version:2,missing:['gone']};
+  assert.equal(state.takeWindow(missingAnswer),'accepted');
+  assert.deepEqual(state.get().missing,['gone']);
+  assert.equal(state.row('gone'),undefined);
+  assert.throws(()=>createState({day,version:1}),/初始窗口/);
 });
 
 test('persistent board serializes competing writes and restores explicit history',async()=>{

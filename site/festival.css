@@ -19,6 +19,13 @@ article{background:#fff;padding:.85rem;border:1px solid #e4d4d7;border-radius:.4
 article h2{font-size:1.15rem;margin:.4em 0}
 .kind,.cancelled{color:#843956}
 #tool{background:#fff;padding:1rem}
+#window-bar{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;background:#fff;padding:.7rem;border-radius:.35rem;margin:.7rem 0}
+#window-bar strong{flex:1 1 auto;text-align:center;font-variant-numeric:tabular-nums}
+#plan-pins{background:#eef2f0;padding:.7rem .9rem;border-radius:.35rem;margin:.7rem 0}
+#plan-pins:empty{display:none}
+#plan-pins ul{margin:.4rem 0 0;padding-left:1.2rem}
+#detail{background:#fff;padding:1rem;border-radius:.35rem;margin:.7rem 0;border:1px solid #d9c6cd}
+#detail[hidden]{display:none}
 #itinerary li{margin:.4rem 0}
 #itinerary [data-issue]{padding:.35rem;background:#f3e2e4}
 @media(max-width:520px){header{align-items:start;flex-direction:column}main{width:95%}form label{flex:1 0 40%}}
